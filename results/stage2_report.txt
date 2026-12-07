@@ -1,0 +1,57 @@
+data: results/stage1_T4.csv  (1200 honest, 300 cheat replies; GPU Tesla T4, K=1,000,000)
+
+=== 1. Verification utility (Y = state resident) ===
+deadline = midpoint(honest p99 under gpt2_train = 4.279, offloaded_mt p1 under gpt2_train = 9.280) = 6.779 ms
+  honest pass rate,         idle: 100.0%
+  honest pass rate,   gpt2_infer: 100.0%
+  honest pass rate,  gpt2m_infer: 100.0%
+  honest pass rate,   gpt2_train: 100.0%
+  cheat pass rate,  offloaded_mt (under gpt2_train): 0.0%
+  cheat pass rate,    partial_90 (under gpt2_train): 0.0%
+balanced accuracy of 'pass = resident' (all honest vs all cheats) = 1.000
+caveat: cheats were only measured under the heaviest load, which is also where they are fastest to check against; honest replies come from all four workloads.
+
+=== 2. Leakage: predicting the workload from PASSED challenges (chance = 0.25) ===
+  1200 passed challenges -> 120 windows of 10
+  single latency,     logistic: balanced accuracy 0.492
+  window latency,     logistic: balanced accuracy 0.600
+  single latency, boosted tree: balanced accuracy 0.497
+  window latency, boosted tree: balanced accuracy 0.617
+  shuffled-label baseline (boosted tree, single, 10 shuffles): 0.241 ± 0.011
+  among the three BUSY workloads only (chance = 0.333):
+    single latency,     logistic: balanced accuracy 0.343
+    window latency,     logistic: balanced accuracy 0.433
+    single latency, boosted tree: balanced accuracy 0.344
+    window latency, boosted tree: balanced accuracy 0.567
+  idle vs busy (chance = 0.5): single 0.993, window 1.000 (boosted tree)
+  cross-round check (train on round 1, test on round 2 and vice versa; boosted tree):
+      all four, single: 0.506 (per direction 0.500, 0.512; chance 0.250)
+      all four, window: 0.642 (per direction 0.700, 0.583; chance 0.250)
+    three busy, single: 0.351 (per direction 0.338, 0.364; chance 0.333)
+    three busy, window: 0.500 (per direction 0.578, 0.422; chance 0.333)
+  mutual information I(latency; workload), latency cut into 20 equal-count bins:
+    plug-in 0.837 bits, Miller-Madow corrected 0.802 bits, shuffled-label plug-in 0.035 bits (maximum possible = log2(4) = 2 bits)
+  confusion matrix, windowed boosted tree (rows = true, cols = predicted):
+pred         idle  gpt2_infer  gpt2m_infer  gpt2_train
+true                                                  
+idle           30           0            0           0
+gpt2_infer      0          15           12           3
+gpt2m_infer     0           8           12          10
+gpt2_train      0           3           10          17
+
+=== 3. One-bit release: verifier sees ONLY pass/fail ===
+          idle: pass 300/300 = 100.0%  (95% CI 98.7% - 100.0%)
+    gpt2_infer: pass 300/300 = 100.0%  (95% CI 98.7% - 100.0%)
+   gpt2m_infer: pass 300/300 = 100.0%  (95% CI 98.7% - 100.0%)
+    gpt2_train: pass 300/300 = 100.0%  (95% CI 98.7% - 100.0%)
+  I(pass bit; workload) = 0.0000 bits plug-in, 0.0000 bits corrected
+
+=== 4. Mitigation: add uniform random delay 0..D ms to every reply before release ===
+  D =    0 ms: deadline   6.78 ms | verification bal.acc 1.000 | leakage bal.acc single 0.497, window-of-10 0.617   (5 pad draws)
+  D =  0.5 ms: deadline   7.04 ms | verification bal.acc 1.000 | leakage bal.acc single 0.491, window-of-10 0.598   (5 pad draws)
+  D =    1 ms: deadline   7.30 ms | verification bal.acc 1.000 | leakage bal.acc single 0.438, window-of-10 0.560   (5 pad draws)
+  D =    2 ms: deadline   7.83 ms | verification bal.acc 0.994 | leakage bal.acc single 0.372, window-of-10 0.520   (5 pad draws)
+  D =    3 ms: deadline   8.32 ms | verification bal.acc 0.982 | leakage bal.acc single 0.319, window-of-10 0.505   (5 pad draws)
+  D =    5 ms: deadline   9.32 ms | verification bal.acc 0.947 | leakage bal.acc single 0.296, window-of-10 0.430   (5 pad draws)
+  D =    8 ms: deadline  10.84 ms | verification bal.acc 0.877 | leakage bal.acc single 0.272, window-of-10 0.372   (5 pad draws)
+  D =   12 ms: deadline  12.86 ms | verification bal.acc 0.761 | leakage bal.acc single 0.263, window-of-10 0.323   (5 pad draws)
